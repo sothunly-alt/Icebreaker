@@ -7,9 +7,8 @@ export const EVENT = {
 };
 
 export const INTRO = [
-  "Find someone who matches each statement and write their name in the corresponding square. The first 2 participants to complete a line of 4 (across or down) will be selected.",
-  "We will review their Bingo sheets and invite the people named in the completed squares to briefly share their experiences with AI and technology.",
+  "Pick someone from the room for each square. A real bingo is a row or column of people who said yes.",
 ];
 
 export const FOOTER =
-  "One name per person on your card. You can't write your own. Skip your close friends and meet someone new. Shout BINGO and show an organizer.";
+  "One person per square. You can't choose yourself. Skip your close friends and meet someone new.";

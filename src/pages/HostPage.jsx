@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Branding from "../components/Branding.jsx";
 import BingoGrid from "../components/BingoGrid.jsx";
 import {
-  completedLines,
   lineLabel,
   namesOnLines,
   normalizeName,
@@ -52,15 +51,16 @@ function applyChange(rows, payload) {
 }
 
 function linesFor(row) {
-  const names = (row.squares || []).map((square) => square?.name || "");
-  const live = names.length === 16 ? completedLines(names) : [];
-  if (live.length > 0) return live;
   return Array.isArray(row.completed_lines) ? row.completed_lines : [];
+}
+
+function realLines(row) {
+  return linesFor(row).filter((line) => line?.real === true);
 }
 
 function winningNames(row) {
   const names = (row.squares || []).map((square) => square?.name || "");
-  return namesOnLines(names, linesFor(row));
+  return namesOnLines(names, realLines(row));
 }
 
 function nameIsCalled(row, name) {
@@ -241,6 +241,18 @@ export default function HostPage({ submissionId }) {
     () => rows.find((row) => row.id === submissionId) ?? null,
     [rows, submissionId],
   );
+  const selectedIds = useMemo(() => {
+    return new Set(
+      rows
+        .filter((row) => row.real_bingo)
+        .slice()
+        .sort((a, b) =>
+          String(a.real_at || a.created_at).localeCompare(String(b.real_at || b.created_at)),
+        )
+        .slice(0, 2)
+        .map((row) => row.id),
+    );
+  }, [rows]);
 
   return (
     <main className="mx-auto min-h-svh w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-8">
@@ -308,6 +320,7 @@ export default function HostPage({ submissionId }) {
       ) : (
         <CardList
           rows={rows}
+          selectedIds={selectedIds}
           hostName={hostLabel(session)}
           loading={loading}
           listError={listError}
@@ -321,7 +334,17 @@ export default function HostPage({ submissionId }) {
   );
 }
 
-function CardList({ rows, hostName, loading, listError, actionError, onToggle, onOpen, onSignOut }) {
+function CardList({
+  rows,
+  selectedIds,
+  hostName,
+  loading,
+  listError,
+  actionError,
+  onToggle,
+  onOpen,
+  onSignOut,
+}) {
   return (
     <section className="mt-6">
       <div className="flex items-end justify-between gap-3">
@@ -337,7 +360,8 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
         </button>
       </div>
       <p className="mt-1 text-sm text-deep">
-        Signed in as {hostName}. In the order they arrived. The first two are selected.
+        Signed in as {hostName}. {rows.filter((row) => row.real_bingo).length} real. The first two
+        real bingos are selected.
       </p>
       {listError ? (
         <p role="alert" className="mt-3 font-semibold text-alert">
@@ -356,7 +380,7 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
         </p>
       ) : null}
       <ul className="mt-4 flex flex-col gap-3">
-        {rows.map((row, index) => {
+        {rows.map((row) => {
           const state = rollup(row);
           return (
             <li key={row.id} className="rounded-2xl border-2 border-deep bg-white p-3 sm:p-4">
@@ -370,8 +394,15 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
                     <span className="font-display text-2xl font-bold leading-tight text-deep">
                       {row.player_name}
                     </span>
-                    {index < 2 ? (
-                      <span className="rounded-full bg-foam px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-deep">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${
+                        row.real_bingo ? "bg-foam text-deep" : "text-alert"
+                      }`}
+                    >
+                      {row.real_bingo ? "Real bingo" : "Not a match"}
+                    </span>
+                    {selectedIds.has(row.id) ? (
+                      <span className="rounded-full bg-deep px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
                         Selected
                       </span>
                     ) : null}
@@ -410,13 +441,14 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
     );
   }
 
-  const lines = linesFor(row);
+  const lines = realLines(row);
   const names = (row.squares || []).map((square) => square?.name || "");
   const people = namesOnLines(names, lines);
   const winning = winningIndexSet(lines);
   const squares = (row.squares || []).map((square) => ({
     statement: square?.statement || "",
     name: square?.name || "",
+    ok: !square?.name ? null : square.ok === true ? true : square.ok === false ? false : null,
   }));
 
   return (
@@ -434,6 +466,9 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
             {row.player_name}
           </h2>
           <p className="mt-2 text-base font-medium">{formatWhen(row.created_at)}</p>
+          <p className={`mt-1 text-sm font-bold ${row.real_bingo ? "text-deep" : "text-alert"}`}>
+            {row.real_bingo ? "Real bingo" : "Not a real bingo"}
+          </p>
           {lines.length > 0 ? (
             <p className="mt-1 text-sm font-semibold text-sky">
               {lines.map(lineLabel).join(" · ")}
@@ -448,7 +483,9 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
         </p>
       ) : null}
 
-      <h3 className="mt-6 font-display text-xl font-bold text-deep">Call these people up</h3>
+      <h3 className="mt-6 font-display text-xl font-bold text-deep">
+        {people.length ? "Call these people up" : "No real line to call up"}
+      </h3>
       <ul className="mt-3 flex flex-col gap-2">
         {people.map((name) => (
           <li
@@ -467,13 +504,7 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
       </ul>
 
       <div className="mt-5">
-        <BingoGrid
-          squares={squares}
-          winning={winning}
-          invalid={new Set()}
-          locked
-          onNameChange={() => {}}
-        />
+        <BingoGrid squares={squares} winning={winning} locked />
       </div>
     </section>
   );

@@ -13,13 +13,33 @@ export function getDeviceId() {
   }
 }
 
+function blank(size) {
+  return Array(size).fill(null);
+}
+
 export function emptyCard(size) {
   return {
     playerName: "",
-    started: false,
-    names: Array(size).fill(""),
-    submitted: false,
+    named: false,
+    joined: false,
+    playerId: "",
+    answers: blank(size),
+    picks: blank(size),
+    realBingo: false,
+    verdicts: blank(size),
   };
+}
+
+function asBool(value) {
+  if (value === true || value === false) return value;
+  return null;
+}
+
+function asPick(value) {
+  if (!value || typeof value !== "object") return null;
+  if (typeof value.id !== "string" || typeof value.name !== "string") return null;
+  if (!value.id || !value.name.trim()) return null;
+  return { id: value.id, name: value.name };
 }
 
 export function loadCard(size) {
@@ -27,16 +47,28 @@ export function loadCard(size) {
     const raw = localStorage.getItem(CARD_KEY);
     if (!raw) return emptyCard(size);
     const data = JSON.parse(raw);
-    const names =
-      Array.isArray(data.names) && data.names.length === size
-        ? data.names.map((name) => (typeof name === "string" ? name : ""))
-        : Array(size).fill("");
     const playerName = typeof data.playerName === "string" ? data.playerName : "";
+    const answers =
+      Array.isArray(data.answers) && data.answers.length === size
+        ? data.answers.map(asBool)
+        : blank(size);
+    const picks =
+      Array.isArray(data.picks) && data.picks.length === size
+        ? data.picks.map(asPick)
+        : blank(size);
+    const verdicts =
+      Array.isArray(data.verdicts) && data.verdicts.length === size
+        ? data.verdicts.map(asBool)
+        : blank(size);
     return {
       playerName,
-      started: Boolean(data.started) && playerName.trim().length > 0,
-      names,
-      submitted: Boolean(data.submitted),
+      named: Boolean(data.named) && playerName.trim().length > 0,
+      joined: Boolean(data.joined),
+      playerId: typeof data.playerId === "string" ? data.playerId : "",
+      answers,
+      picks,
+      realBingo: Boolean(data.realBingo),
+      verdicts,
     };
   } catch {
     return emptyCard(size);

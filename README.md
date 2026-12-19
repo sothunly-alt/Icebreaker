@@ -10,7 +10,7 @@ Create a project at [supabase.com](https://supabase.com).
 
 ## 2. Run the database script
 
-In the Supabase dashboard, open **SQL Editor**, paste `schema.sql`, and run it.
+In the Supabase dashboard, open **SQL Editor**, paste `schema.sql`, and run it. If you already ran an older copy, run this file again. It is safe to repeat.
 
 That creates the `submissions` table, locks it with row level security (guests can only insert, the host can read and update), and turns on realtime.
 

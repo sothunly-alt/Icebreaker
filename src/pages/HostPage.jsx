@@ -417,7 +417,6 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
   const picked = chosenStatements(row);
   const squares = (row.squares || []).map((square) => ({
     statement: square?.statement || "",
-    name: square?.chosen ? "Yes" : "",
     ok: square?.chosen ? true : null,
   }));
 

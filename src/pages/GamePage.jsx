@@ -29,7 +29,6 @@ export default function GamePage() {
   const winning = winningIndexSet(lines);
   const squares = STATEMENTS.map((statement, index) => ({
     statement,
-    name: card.chosen[index] ? "Yes" : "",
     ok: card.chosen[index] ? true : null,
   }));
 

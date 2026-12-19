@@ -306,9 +306,11 @@ export default function GamePage() {
 
   return (
     <main className={`mx-auto min-h-svh w-full max-w-[760px] px-3 py-4 sm:px-6 sm:py-8 ${review.lines.length && !card.realBingo ? "pb-28" : "pb-8"}`}>
-      <Branding compact />
-      <p className="mt-4 text-base font-semibold text-deep">Card for {card.playerName}</p>
-      <p className="mt-1 text-sm text-deep">{people.length} people in the game</p>
+      <Branding />
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <p className="text-base font-semibold text-deep">Card for {card.playerName}</p>
+        <p className="text-sm font-semibold text-sky">{people.length} joined</p>
+      </div>
 
       {card.realBingo ? (
         <div className="mt-4 rounded-2xl bg-deep px-4 py-4 text-white">
@@ -368,12 +370,21 @@ export default function GamePage() {
       ) : null}
 
       {choosing !== null ? (
-        <div className="fixed inset-0 z-20 flex flex-col bg-white">
-          <div className="mx-auto flex h-full w-full max-w-[760px] flex-col px-4 py-4">
+        <div className="fixed inset-0 z-20 flex flex-col justify-end bg-deep/30">
+          <button
+            type="button"
+            aria-label="Close"
+            className="min-h-0 flex-1"
+            onClick={() => {
+              setChoosing(null);
+              setSearch("");
+            }}
+          />
+          <div className="mx-auto flex max-h-[58vh] w-full max-w-[760px] flex-col rounded-t-3xl border-t-2 border-deep bg-white px-4 py-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-sm font-bold text-sky">Square {choosing + 1}</p>
-                <h2 className="mt-1 font-display text-2xl font-bold leading-tight text-deep">
+                <h2 className="mt-1 font-display text-xl font-bold leading-tight text-deep">
                   {STATEMENTS[choosing]}
                 </h2>
               </div>
@@ -388,7 +399,7 @@ export default function GamePage() {
                 Close
               </button>
             </div>
-            <label className="mt-4 block text-sm font-semibold" htmlFor="name-search">
+            <label className="mt-3 block text-sm font-semibold" htmlFor="name-search">
               Choose a person
               <input
                 id="name-search"
@@ -398,9 +409,9 @@ export default function GamePage() {
                 className="mt-1 h-12 w-full rounded-2xl border-2 border-deep px-4 text-lg outline-none"
               />
             </label>
-            <ul className="mt-3 flex-1 overflow-y-auto pb-6">
+            <ul className="mt-2 flex-1 overflow-y-auto">
               {choices.length === 0 ? (
-                <li className="py-6 text-lg text-deep">
+                <li className="py-4 text-base text-deep">
                   {people.length < 2
                     ? "No one else has finished the yes or no questions yet."
                     : "No names match."}
@@ -411,7 +422,7 @@ export default function GamePage() {
                     <button
                       type="button"
                       onClick={() => choose(person)}
-                      className="min-h-14 w-full py-3 text-left font-display text-2xl font-bold text-deep"
+                      className="min-h-12 w-full py-2 text-left font-display text-2xl font-bold text-deep"
                     >
                       {person.player_name}
                     </button>
@@ -423,7 +434,7 @@ export default function GamePage() {
               <button
                 type="button"
                 onClick={() => choose(null)}
-                className="mb-2 h-12 w-full rounded-2xl border-2 border-deep font-semibold text-deep"
+                className="mt-3 h-12 w-full rounded-2xl border-2 border-deep font-semibold text-deep"
               >
                 Clear this square
               </button>

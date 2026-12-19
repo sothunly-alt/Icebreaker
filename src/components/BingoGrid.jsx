@@ -1,27 +1,86 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 
 function SquareButton({ className, onPress, children }) {
-  const skipClick = useRef(false);
+  const ref = useRef(null);
+  const onPressRef = useRef(onPress);
+  onPressRef.current = onPress;
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+
+    let startX = 0;
+    let startY = 0;
+    let active = false;
+    let pressedAt = 0;
+
+    const press = () => {
+      pressedAt = Date.now();
+      onPressRef.current();
+    };
+
+    const onPointerDown = (event) => {
+      if (event.pointerType === "mouse" && event.button !== 0) return;
+      active = true;
+      startX = event.clientX;
+      startY = event.clientY;
+      if (el.setPointerCapture) {
+        try {
+          el.setPointerCapture(event.pointerId);
+        } catch {
+          // Some mobile browsers reject capture. The pointerup listener still runs.
+        }
+      }
+    };
+
+    const onPointerUp = (event) => {
+      if (!active) return;
+      active = false;
+      const moved =
+        Math.abs(event.clientX - startX) > 18 || Math.abs(event.clientY - startY) > 18;
+      if (!moved) press();
+    };
+
+    const onPointerCancel = () => {
+      active = false;
+    };
+
+    const onClick = (event) => {
+      if (Date.now() - pressedAt < 700) {
+        event.preventDefault();
+        return;
+      }
+      press();
+    };
+
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerCancel);
+    el.addEventListener("click", onClick);
+
+    return () => {
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerCancel);
+      el.removeEventListener("click", onClick);
+    };
+  }, []);
 
   return (
-    <button
-      type="button"
+    <div
+      ref={ref}
+      role="button"
+      tabIndex={0}
       className={className}
-      onTouchEnd={(event) => {
-        skipClick.current = true;
-        event.preventDefault();
-        onPress();
-      }}
-      onClick={() => {
-        if (skipClick.current) {
-          skipClick.current = false;
-          return;
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onPressRef.current();
         }
-        onPress();
       }}
     >
       {children}
-    </button>
+    </div>
   );
 }
 
@@ -65,7 +124,7 @@ export default function BingoGrid({ squares, winning, invalid, locked, onChoose 
               onPress={() => onChoose?.(index)}
               className={`block w-full cursor-pointer touch-manipulation rounded-xl border-2 p-1.5 text-left select-none sm:rounded-2xl sm:p-3 ${tone}`}
             >
-              <span className="pointer-events-none flex min-h-full flex-col">{body}</span>
+              {body}
             </SquareButton>
           </li>
         );

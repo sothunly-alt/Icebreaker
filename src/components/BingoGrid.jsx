@@ -28,7 +28,7 @@ export default function BingoGrid({ squares, winning, invalid, locked, onChoose 
               {square.statement}
             </p>
             <span className={`mt-auto border-b-2 pt-2 text-base leading-tight break-words ${line} ${nameClass}`}>
-              {square.name || "Name"}
+              {square.name || "\u00a0"}
             </span>
           </>
         );

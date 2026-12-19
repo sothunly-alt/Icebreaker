@@ -63,6 +63,15 @@ function winningNames(row) {
   return namesOnLines(names, realLines(row));
 }
 
+function chosenStatements(row) {
+  return (row.squares || [])
+    .map((square, index) => ({
+      index,
+      statement: square?.statement || "",
+    }))
+    .filter((square, index) => row.squares[index]?.chosen === true);
+}
+
 function nameIsCalled(row, name) {
   const key = normalizeName(name);
   const matches = (row.squares || []).filter((square) => normalizeName(square?.name) === key);
@@ -241,18 +250,6 @@ export default function HostPage({ submissionId }) {
     () => rows.find((row) => row.id === submissionId) ?? null,
     [rows, submissionId],
   );
-  const selectedIds = useMemo(() => {
-    return new Set(
-      rows
-        .filter((row) => row.real_bingo)
-        .slice()
-        .sort((a, b) =>
-          String(a.real_at || a.created_at).localeCompare(String(b.real_at || b.created_at)),
-        )
-        .slice(0, 2)
-        .map((row) => row.id),
-    );
-  }, [rows]);
 
   return (
     <main className="mx-auto min-h-svh w-full max-w-3xl px-4 py-4 sm:px-6 sm:py-8">
@@ -320,7 +317,6 @@ export default function HostPage({ submissionId }) {
       ) : (
         <CardList
           rows={rows}
-          selectedIds={selectedIds}
           hostName={hostLabel(session)}
           loading={loading}
           listError={listError}
@@ -334,17 +330,7 @@ export default function HostPage({ submissionId }) {
   );
 }
 
-function CardList({
-  rows,
-  selectedIds,
-  hostName,
-  loading,
-  listError,
-  actionError,
-  onToggle,
-  onOpen,
-  onSignOut,
-}) {
+function CardList({ rows, hostName, loading, listError, actionError, onToggle, onOpen, onSignOut }) {
   return (
     <section className="mt-6">
       <div className="flex items-end justify-between gap-3">
@@ -360,8 +346,7 @@ function CardList({
         </button>
       </div>
       <p className="mt-1 text-sm text-deep">
-        Signed in as {hostName}. {rows.filter((row) => row.real_bingo).length} real. The first two
-        real bingos are selected.
+        Signed in as {hostName}. Each card shows who sent it and the statements they chose.
       </p>
       {listError ? (
         <p role="alert" className="mt-3 font-semibold text-alert">
@@ -382,6 +367,7 @@ function CardList({
       <ul className="mt-4 flex flex-col gap-3">
         {rows.map((row) => {
           const state = rollup(row);
+          const picked = chosenStatements(row);
           return (
             <li key={row.id} className="rounded-2xl border-2 border-deep bg-white p-3 sm:p-4">
               <div className="flex items-start justify-between gap-3">
@@ -390,25 +376,12 @@ function CardList({
                   onClick={() => onOpen(row.id)}
                   className="min-h-12 min-w-0 flex-1 rounded-xl text-left"
                 >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-display text-2xl font-bold leading-tight text-deep">
-                      {row.player_name}
-                    </span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-xs font-bold uppercase tracking-wide ${
-                        row.real_bingo ? "bg-foam text-deep" : "text-alert"
-                      }`}
-                    >
-                      {row.real_bingo ? "Real bingo" : "Not a match"}
-                    </span>
-                    {selectedIds.has(row.id) ? (
-                      <span className="rounded-full bg-deep px-2 py-0.5 text-xs font-bold uppercase tracking-wide text-white">
-                        Selected
-                      </span>
-                    ) : null}
+                  <span className="font-display text-2xl font-bold leading-tight text-deep">
+                    {row.player_name}
                   </span>
                   <span className="mt-1 block text-sm font-medium text-deep">
-                    {formatWhen(row.created_at)}
+                    {formatWhen(row.created_at)} · {picked.length}{" "}
+                    {picked.length === 1 ? "statement" : "statements"}
                   </span>
                 </button>
                 <CalledToggle
@@ -441,14 +414,11 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
     );
   }
 
-  const lines = realLines(row);
-  const names = (row.squares || []).map((square) => square?.name || "");
-  const people = namesOnLines(names, lines);
-  const winning = winningIndexSet(lines);
+  const picked = chosenStatements(row);
   const squares = (row.squares || []).map((square) => ({
     statement: square?.statement || "",
-    name: square?.name || "",
-    ok: !square?.name ? null : square.ok === true ? true : square.ok === false ? false : null,
+    name: square?.chosen ? "Yes" : "",
+    ok: square?.chosen ? true : null,
   }));
 
   return (
@@ -466,14 +436,9 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
             {row.player_name}
           </h2>
           <p className="mt-2 text-base font-medium">{formatWhen(row.created_at)}</p>
-          <p className={`mt-1 text-sm font-bold ${row.real_bingo ? "text-deep" : "text-alert"}`}>
-            {row.real_bingo ? "Real bingo" : "Not a real bingo"}
+          <p className="mt-1 text-sm font-bold text-deep">
+            {picked.length} {picked.length === 1 ? "statement" : "statements"} chosen
           </p>
-          {lines.length > 0 ? (
-            <p className="mt-1 text-sm font-semibold text-sky">
-              {lines.map(lineLabel).join(" · ")}
-            </p>
-          ) : null}
         </div>
       </div>
 
@@ -483,28 +448,24 @@ function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
         </p>
       ) : null}
 
-      <h3 className="mt-6 font-display text-xl font-bold text-deep">
-        {people.length ? "Call these people up" : "No real line to call up"}
-      </h3>
+      <h3 className="mt-6 font-display text-xl font-bold text-deep">Statements they chose</h3>
       <ul className="mt-3 flex flex-col gap-2">
-        {people.map((name) => (
-          <li
-            key={name}
-            className="flex items-center justify-between gap-3 rounded-2xl border-2 border-deep bg-foam px-4 py-3"
-          >
-            <p className="font-display text-3xl font-bold leading-tight text-deep sm:text-4xl">
-              {name}
-            </p>
-            <CalledToggle
-              checked={nameIsCalled(row, name)}
-              onChange={(called) => onToggleName(row, name, called)}
-            />
-          </li>
-        ))}
+        {picked.length === 0 ? (
+          <li className="text-base text-deep">No statements chosen.</li>
+        ) : (
+          picked.map((square) => (
+            <li
+              key={square.index}
+              className="rounded-2xl border-2 border-deep bg-foam px-4 py-3 font-display text-2xl font-bold leading-tight text-deep"
+            >
+              {square.statement}
+            </li>
+          ))
+        )}
       </ul>
 
       <div className="mt-5">
-        <BingoGrid squares={squares} winning={winning} locked />
+        <BingoGrid squares={squares} locked />
       </div>
     </section>
   );

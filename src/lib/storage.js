@@ -13,33 +13,13 @@ export function getDeviceId() {
   }
 }
 
-function blank(size) {
-  return Array(size).fill(null);
-}
-
 export function emptyCard(size) {
   return {
     playerName: "",
     named: false,
-    joined: false,
-    playerId: "",
-    answers: blank(size),
-    picks: blank(size),
-    realBingo: false,
-    verdicts: blank(size),
+    chosen: Array(size).fill(false),
+    submitted: false,
   };
-}
-
-function asBool(value) {
-  if (value === true || value === false) return value;
-  return null;
-}
-
-function asPick(value) {
-  if (!value || typeof value !== "object") return null;
-  if (typeof value.id !== "string" || typeof value.name !== "string") return null;
-  if (!value.id || !value.name.trim()) return null;
-  return { id: value.id, name: value.name };
 }
 
 export function loadCard(size) {
@@ -48,27 +28,15 @@ export function loadCard(size) {
     if (!raw) return emptyCard(size);
     const data = JSON.parse(raw);
     const playerName = typeof data.playerName === "string" ? data.playerName : "";
-    const answers =
-      Array.isArray(data.answers) && data.answers.length === size
-        ? data.answers.map(asBool)
-        : blank(size);
-    const picks =
-      Array.isArray(data.picks) && data.picks.length === size
-        ? data.picks.map(asPick)
-        : blank(size);
-    const verdicts =
-      Array.isArray(data.verdicts) && data.verdicts.length === size
-        ? data.verdicts.map(asBool)
-        : blank(size);
+    const chosen =
+      Array.isArray(data.chosen) && data.chosen.length === size
+        ? data.chosen.map((value) => value === true)
+        : Array(size).fill(false);
     return {
       playerName,
       named: Boolean(data.named) && playerName.trim().length > 0,
-      joined: Boolean(data.joined),
-      playerId: typeof data.playerId === "string" ? data.playerId : "",
-      answers,
-      picks,
-      realBingo: Boolean(data.realBingo),
-      verdicts,
+      chosen,
+      submitted: Boolean(data.submitted),
     };
   } catch {
     return emptyCard(size);

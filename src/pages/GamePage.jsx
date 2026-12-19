@@ -3,7 +3,7 @@ import Branding from "../components/Branding.jsx";
 import BingoGrid from "../components/BingoGrid.jsx";
 import { FOOTER, INTRO } from "../config/content.js";
 import { STATEMENTS } from "../config/statements.js";
-import { displayName } from "../lib/bingo.js";
+import { completedLines, displayName, winningIndexSet } from "../lib/bingo.js";
 import { explainSubmitError } from "../lib/format.js";
 import { getDeviceId, loadCard, saveCard } from "../lib/storage.js";
 import { guestDb } from "../lib/supabase.js";
@@ -24,7 +24,9 @@ export default function GamePage() {
     setCard((current) => ({ ...current, ...partial }));
   }
 
-  const chosenCount = card.chosen.filter(Boolean).length;
+  const marks = card.chosen.map((yes) => (yes ? "yes" : ""));
+  const lines = completedLines(marks);
+  const winning = winningIndexSet(lines);
   const squares = STATEMENTS.map((statement, index) => ({
     statement,
     name: card.chosen[index] ? "Yes" : "",
@@ -48,7 +50,7 @@ export default function GamePage() {
   }
 
   async function submit() {
-    if (sending || card.submitted || chosenCount === 0) return;
+    if (sending || card.submitted || lines.length === 0) return;
     setSending(true);
     setError("");
     const playerName = displayName(card.playerName);
@@ -63,9 +65,7 @@ export default function GamePage() {
         device_id: deviceId,
         player_name: playerName,
         squares: squaresPayload,
-        completed_lines: squaresPayload
-          .map((square, index) => (square.chosen ? { index } : null))
-          .filter(Boolean),
+        completed_lines: lines,
         called: false,
       });
       if (insertError) throw insertError;
@@ -129,7 +129,7 @@ export default function GamePage() {
   }
 
   return (
-    <main className={`mx-auto min-h-svh w-full max-w-[760px] px-3 py-4 sm:px-6 sm:py-8 ${!card.submitted && chosenCount > 0 ? "pb-28" : "pb-8"}`}>
+    <main className={`mx-auto min-h-svh w-full max-w-[760px] px-3 py-4 sm:px-6 sm:py-8 ${!card.submitted && lines.length > 0 ? "pb-28" : "pb-8"}`}>
       <Branding />
       <p className="mt-4 text-base font-semibold text-deep">Card for {card.playerName}</p>
 
@@ -147,11 +147,11 @@ export default function GamePage() {
       </div>
 
       <div className="mt-4">
-        <BingoGrid squares={squares} locked={card.submitted} onChoose={toggle} />
+        <BingoGrid squares={squares} winning={winning} locked={card.submitted} onChoose={toggle} />
       </div>
       <p className="mt-4 text-sm leading-relaxed text-deep">{FOOTER}</p>
 
-      {!card.submitted && chosenCount > 0 ? (
+      {!card.submitted && lines.length > 0 ? (
         <div className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-sky bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto w-full max-w-[760px]">
             {error ? (
@@ -165,7 +165,7 @@ export default function GamePage() {
               disabled={sending}
               className="h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white disabled:opacity-60"
             >
-              {sending ? "Sending…" : `Submit ${chosenCount} ${chosenCount === 1 ? "statement" : "statements"}`}
+              {sending ? "Sending…" : "BINGOOOO"}
             </button>
           </div>
         </div>

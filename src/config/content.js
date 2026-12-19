@@ -7,7 +7,7 @@ export const EVENT = {
 };
 
 export const INTRO = [
-  "Tap every statement that is true for you. Then submit your card.",
+  "Tap every statement that is true for you. Four in a row or column, across or down, and you can call BINGO.",
 ];
 
 export const FOOTER =

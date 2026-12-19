@@ -47,7 +47,7 @@ npm run dev
 - Game: `http://localhost:5173/`
 - Host: `http://localhost:5173/#/host`
 
-To change the squares, edit `src/config/statements.js`. Keep 16 lines.
+To change the squares, edit the list in `src/config/statements.js`. Each phone draws 16 at random.
 
 ## 6. Deploy
 

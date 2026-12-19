@@ -1,3 +1,5 @@
+import { CARD_SIZE, pickStatements } from "../config/statements.js";
+
 const DEVICE_KEY = "startup-bingo-device";
 const CARD_KEY = "startup-bingo-card";
 
@@ -13,33 +15,45 @@ export function getDeviceId() {
   }
 }
 
-export function emptyCard(size) {
+export function emptyCard() {
   return {
     playerName: "",
     named: false,
-    chosen: Array(size).fill(false),
+    statements: pickStatements(),
+    chosen: Array(CARD_SIZE).fill(false),
     submitted: false,
   };
 }
 
-export function loadCard(size) {
+function savedStatements(value) {
+  return (
+    Array.isArray(value) &&
+    value.length === CARD_SIZE &&
+    value.every((item) => typeof item === "string" && item.trim().length > 0)
+  );
+}
+
+export function loadCard() {
   try {
     const raw = localStorage.getItem(CARD_KEY);
-    if (!raw) return emptyCard(size);
+    if (!raw) return emptyCard();
     const data = JSON.parse(raw);
     const playerName = typeof data.playerName === "string" ? data.playerName : "";
+    const keepStatements = savedStatements(data.statements);
+    const statements = keepStatements ? data.statements : pickStatements();
     const chosen =
-      Array.isArray(data.chosen) && data.chosen.length === size
+      keepStatements && Array.isArray(data.chosen) && data.chosen.length === CARD_SIZE
         ? data.chosen.map((value) => value === true)
-        : Array(size).fill(false);
+        : Array(CARD_SIZE).fill(false);
     return {
       playerName,
       named: Boolean(data.named) && playerName.trim().length > 0,
+      statements,
       chosen,
-      submitted: Boolean(data.submitted),
+      submitted: Boolean(data.submitted) && keepStatements,
     };
   } catch {
-    return emptyCard(size);
+    return emptyCard();
   }
 }
 

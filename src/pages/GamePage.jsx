@@ -2,17 +2,15 @@ import { useEffect, useState } from "react";
 import Branding from "../components/Branding.jsx";
 import BingoGrid from "../components/BingoGrid.jsx";
 import { FOOTER, INTRO } from "../config/content.js";
-import { STATEMENTS } from "../config/statements.js";
+import { CARD_SIZE } from "../config/statements.js";
 import { completedLines, displayName, winningIndexSet } from "../lib/bingo.js";
 import { explainSubmitError } from "../lib/format.js";
 import { getDeviceId, loadCard, saveCard } from "../lib/storage.js";
 import { guestDb } from "../lib/supabase.js";
 
-const SIZE = STATEMENTS.length;
-
 export default function GamePage() {
   const [deviceId] = useState(getDeviceId);
-  const [card, setCard] = useState(() => loadCard(SIZE));
+  const [card, setCard] = useState(() => loadCard());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,7 +25,7 @@ export default function GamePage() {
   const marks = card.chosen.map((yes) => (yes ? "yes" : ""));
   const lines = completedLines(marks);
   const winning = winningIndexSet(lines);
-  const squares = STATEMENTS.map((statement, index) => ({
+  const squares = card.statements.map((statement, index) => ({
     statement,
     ok: card.chosen[index] ? true : null,
   }));
@@ -53,7 +51,7 @@ export default function GamePage() {
     setSending(true);
     setError("");
     const playerName = displayName(card.playerName);
-    const squaresPayload = STATEMENTS.map((statement, index) => ({
+    const squaresPayload = card.statements.map((statement, index) => ({
       statement,
       chosen: card.chosen[index] === true,
     }));
@@ -78,11 +76,11 @@ export default function GamePage() {
     }
   }
 
-  if (SIZE !== 16) {
+  if (card.statements.length !== CARD_SIZE) {
     return (
       <main className="mx-auto max-w-xl px-4 py-8">
         <p className="text-lg font-semibold text-deep">
-          The card needs exactly 16 statements. Edit src/config/statements.js.
+          This card needs 16 statements. Reload the page to draw a new one.
         </p>
       </main>
     );

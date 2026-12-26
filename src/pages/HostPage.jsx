@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Branding from "../components/Branding.jsx";
-import BingoGrid from "../components/BingoGrid.jsx";
 import {
   lineLabel,
   namesOnLines,
@@ -91,7 +90,7 @@ function rollup(row) {
   return { checked: all, indeterminate: some && !all };
 }
 
-function CalledToggle({ checked, indeterminate, onChange, label = "Called up" }) {
+function CalledToggle({ checked, indeterminate, onChange, label = "Asked" }) {
   const ref = useRef(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = Boolean(indeterminate) && !checked;
@@ -346,7 +345,7 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
         </button>
       </div>
       <p className="mt-1 text-sm text-deep">
-        Signed in as {hostName}. Each card shows who sent it and the statements they chose.
+        Signed in as {hostName}. Pull a sheet, read a line, and ask that person: Why? What happened?
       </p>
       {listError ? (
         <p role="alert" className="mt-3 font-semibold text-alert">
@@ -367,7 +366,7 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
       <ul className="mt-4 flex flex-col gap-3">
         {rows.map((row) => {
           const state = rollup(row);
-          const picked = chosenStatements(row);
+          const lines = (row.squares || []).filter((square) => square?.name);
           return (
             <li key={row.id} className="rounded-2xl border-2 border-deep bg-white p-3 sm:p-4">
               <div className="flex items-start justify-between gap-3">
@@ -380,8 +379,7 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
                     {row.player_name}
                   </span>
                   <span className="mt-1 block text-sm font-medium text-deep">
-                    {formatWhen(row.created_at)} · {picked.length}{" "}
-                    {picked.length === 1 ? "statement" : "statements"}
+                    {formatWhen(row.created_at)} · {lines.length} {lines.length === 1 ? "name" : "names"}
                   </span>
                 </button>
                 <CalledToggle
@@ -398,74 +396,60 @@ function CardList({ rows, hostName, loading, listError, actionError, onToggle, o
   );
 }
 
-function CardDetail({ row, loading, actionError, onToggleName, onBack }) {
+function CardDetail({ row, loading, onBack }) {
   if (!row) {
     return (
       <section className="mt-6">
         <button
           type="button"
           onClick={onBack}
-          className="min-h-12 text-base font-semibold text-sky underline"
+          className="h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white"
         >
-          All cards
+          Return
         </button>
-        <p className="mt-4 text-lg">{loading ? "Loading that card…" : "That card isn't here."}</p>
+        <p className="mt-4 text-lg">{loading ? "Loading that sheet…" : "That sheet isn't here."}</p>
       </section>
     );
   }
 
-  const picked = chosenStatements(row);
-  const squares = (row.squares || []).map((square) => ({
-    statement: square?.statement || "",
-    ok: square?.chosen ? true : null,
-  }));
+  const lines = row.squares || [];
 
   return (
     <section className="mt-6">
       <button
         type="button"
         onClick={onBack}
-        className="min-h-12 text-base font-semibold text-sky underline"
+        className="h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white"
       >
-        All cards
+        Return
       </button>
-      <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-4xl font-bold leading-none text-deep">
-            {row.player_name}
-          </h2>
-          <p className="mt-2 text-base font-medium">{formatWhen(row.created_at)}</p>
-          <p className="mt-1 text-sm font-bold text-deep">
-            {picked.length} {picked.length === 1 ? "statement" : "statements"} chosen
-          </p>
-        </div>
-      </div>
-
-      {actionError ? (
-        <p role="alert" className="mt-3 font-semibold text-alert">
-          {actionError}
-        </p>
-      ) : null}
-
-      <h3 className="mt-6 font-display text-xl font-bold text-deep">Statements they chose</h3>
-      <ul className="mt-3 flex flex-col gap-2">
-        {picked.length === 0 ? (
-          <li className="text-base text-deep">No statements chosen.</li>
-        ) : (
-          picked.map((square) => (
-            <li
-              key={square.index}
-              className="rounded-2xl border-2 border-deep bg-foam px-4 py-3 font-display text-2xl font-bold leading-tight text-deep"
-            >
-              {square.statement}
-            </li>
-          ))
-        )}
-      </ul>
-
       <div className="mt-5">
-        <BingoGrid squares={squares} locked />
+        <h2 className="font-display text-4xl font-bold leading-none text-deep">{row.player_name}</h2>
+        <p className="mt-2 text-base font-medium">{formatWhen(row.created_at)}</p>
+        <p className="mt-2 text-base text-deep">Read a line and ask the person named: Why? What happened?</p>
       </div>
+
+      <ol className="mt-5 flex flex-col gap-3">
+        {lines.map((square, index) => (
+          <li key={`${square?.statement}-${index}`} className="rounded-2xl border-2 border-deep bg-white px-4 py-4">
+            <p className="text-sm font-bold text-sky">
+              {index + 1}. {square?.statement || ""}
+            </p>
+            <p className="mt-2 font-display text-4xl font-bold leading-tight text-deep">
+              {square?.name || "—"}
+            </p>
+            <p className="mt-2 text-lg font-semibold text-deep">Why? What happened?</p>
+          </li>
+        ))}
+      </ol>
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-5 h-14 w-full rounded-2xl border-2 border-deep font-display text-xl font-bold text-deep"
+      >
+        Return
+      </button>
     </section>
   );
 }

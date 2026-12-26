@@ -38,11 +38,17 @@ create table if not exists public.submissions (
   constraint submissions_device_id_len check (char_length(device_id) between 8 and 64),
   constraint submissions_player_name_len check (char_length(btrim(player_name)) between 1 and 80),
   constraint submissions_squares_array check (
-    jsonb_typeof(squares) = 'array' and jsonb_array_length(squares) = 16
+    jsonb_typeof(squares) = 'array' and jsonb_array_length(squares) between 1 and 16
   ),
   constraint submissions_lines_array check (jsonb_typeof(completed_lines) = 'array'),
   constraint submissions_squares_size check (octet_length(squares::text) < 12000)
 );
+
+alter table public.submissions drop constraint if exists submissions_squares_array;
+alter table public.submissions
+  add constraint submissions_squares_array check (
+    jsonb_typeof(squares) = 'array' and jsonb_array_length(squares) between 1 and 16
+  );
 
 alter table public.submissions
   add column if not exists real_bingo boolean not null default false;

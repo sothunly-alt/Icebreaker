@@ -1,59 +1,96 @@
-import { useEffect, useState } from "react";
-import Branding from "../components/Branding.jsx";
-import BingoGrid from "../components/BingoGrid.jsx";
-import { FOOTER, INTRO } from "../config/content.js";
-import { CARD_SIZE } from "../config/statements.js";
-import { completedLines, displayName, winningIndexSet } from "../lib/bingo.js";
+import { useEffect, useMemo, useState } from "react";
+import { AFTER, EVENT, RULE } from "../config/content.js";
+import { MAX_LINES_PER_PERSON, MINUTES, STATEMENTS } from "../config/statements.js";
+import { displayName, normalizeName } from "../lib/bingo.js";
 import { explainSubmitError } from "../lib/format.js";
-import { getDeviceId, loadCard, saveCard } from "../lib/storage.js";
+import { getDeviceId, loadSheet, saveSheet } from "../lib/storage.js";
 import { guestDb } from "../lib/supabase.js";
+
+function formatClock(ms) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = String(total % 60).padStart(2, "0");
+  return `${minutes}:${seconds}`;
+}
+
+function sheetIssues(names, playerName) {
+  const own = normalizeName(playerName);
+  const counts = new Map();
+  const tooMany = new Set();
+  const ownLines = [];
+
+  names.forEach((name, index) => {
+    const key = normalizeName(name);
+    if (!key) return;
+    if (own && key === own) ownLines.push(index);
+    const next = (counts.get(key) || 0) + 1;
+    counts.set(key, next);
+    if (next > MAX_LINES_PER_PERSON) tooMany.add(key);
+  });
+
+  const filled = names.every((name) => normalizeName(name).length > 0);
+  return {
+    ownLines,
+    tooMany,
+    canSubmit: filled && ownLines.length === 0 && tooMany.size === 0,
+  };
+}
 
 export default function GamePage() {
   const [deviceId] = useState(getDeviceId);
-  const [card, setCard] = useState(() => loadCard());
+  const [sheet, setSheet] = useState(() => loadSheet());
+  const [now, setNow] = useState(() => Date.now());
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    saveCard(card);
-  }, [card]);
+    saveSheet(sheet);
+  }, [sheet]);
+
+  useEffect(() => {
+    if (!sheet.started || sheet.submitted) return undefined;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [sheet.started, sheet.submitted]);
 
   function patch(partial) {
-    setCard((current) => ({ ...current, ...partial }));
+    setSheet((current) => ({ ...current, ...partial }));
   }
 
-  const marks = card.chosen.map((yes) => (yes ? "yes" : ""));
-  const lines = completedLines(marks);
-  const winning = winningIndexSet(lines);
-  const squares = card.statements.map((statement, index) => ({
-    statement,
-    ok: card.chosen[index] ? true : null,
-  }));
+  const issues = useMemo(
+    () => sheetIssues(sheet.names, sheet.playerName),
+    [sheet.names, sheet.playerName],
+  );
+  const remaining = sheet.startedAt ? sheet.startedAt + MINUTES * 60 * 1000 - now : MINUTES * 60 * 1000;
 
   function start(event) {
     event.preventDefault();
-    const name = displayName(card.playerName);
+    const name = displayName(sheet.playerName);
     if (!name) return;
     setError("");
-    patch({ playerName: name, named: true });
+    patch({
+      playerName: name,
+      started: true,
+      startedAt: sheet.startedAt || Date.now(),
+    });
   }
 
-  function toggle(index) {
-    if (card.submitted) return;
-    const chosen = card.chosen.slice();
-    chosen[index] = !chosen[index];
-    patch({ chosen });
+  function setLine(index, value) {
+    if (sheet.submitted) return;
+    const names = sheet.names.slice();
+    names[index] = value.replace(/\n/g, " ");
+    patch({ names });
     setError("");
   }
 
   async function submit() {
-    if (sending || card.submitted || lines.length === 0) return;
+    if (sending || sheet.submitted || !issues.canSubmit) return;
     setSending(true);
     setError("");
-    const playerName = displayName(card.playerName);
-    const squaresPayload = card.statements.map((statement, index) => ({
+    const playerName = displayName(sheet.playerName);
+    const squares = STATEMENTS.map((statement, index) => ({
       statement,
-      chosen: card.chosen[index] === true,
+      name: displayName(sheet.names[index]),
     }));
 
     try {
@@ -61,8 +98,8 @@ export default function GamePage() {
       const { error: insertError } = await guestDb.from("submissions").insert({
         device_id: deviceId,
         player_name: playerName,
-        squares: squaresPayload,
-        completed_lines: lines,
+        squares,
+        completed_lines: squares.map((square, index) => ({ index, name: square.name })),
         called: false,
       });
       if (insertError) throw insertError;
@@ -76,97 +113,143 @@ export default function GamePage() {
     }
   }
 
-  if (card.statements.length !== CARD_SIZE) {
-    return (
-      <main className="mx-auto max-w-xl px-4 py-8">
-        <p className="text-lg font-semibold text-deep">
-          This card needs 16 statements. Reload the page to draw a new one.
-        </p>
-      </main>
-    );
-  }
-
-  if (!card.named) {
-    return (
-      <main className="mx-auto min-h-svh w-full max-w-[760px] px-3 py-4 sm:px-6 sm:py-8">
-        <Branding />
-        <form onSubmit={start} className="mt-6">
-          <p className="text-base leading-relaxed text-deep sm:text-lg">
-            Put your name in, then tap the statements that are true for you.
-          </p>
-          <label className="mt-5 block" htmlFor="player-name">
-            <span className="font-display text-2xl font-bold text-deep">Your name</span>
-            <input
-              id="player-name"
-              value={card.playerName}
-              onChange={(event) => patch({ playerName: event.target.value })}
-              maxLength={60}
-              autoCapitalize="words"
-              autoComplete="name"
-              enterKeyHint="go"
-              className="mt-2 h-14 w-full rounded-2xl border-2 border-deep bg-white px-4 text-lg font-semibold text-deep outline-none placeholder:text-deep/40"
-              placeholder="The name on your badge"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={!displayName(card.playerName)}
-            className="mt-4 h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white disabled:opacity-40"
-          >
-            Start
-          </button>
-          <p className="mt-8 text-center">
-            <a href="#/host" className="text-sm font-semibold text-sky underline">
-              Host
-            </a>
-          </p>
-        </form>
-      </main>
-    );
-  }
-
   return (
-    <main className={`mx-auto min-h-svh w-full max-w-[760px] px-3 py-4 sm:px-6 sm:py-8 ${!card.submitted && lines.length > 0 ? "pb-28" : "pb-8"}`}>
-      <Branding />
-      <p className="mt-4 text-base font-semibold text-deep">Card for {card.playerName}</p>
-
-      {card.submitted ? (
-        <div className="mt-4 rounded-2xl bg-deep px-4 py-4 text-white">
-          <p className="font-display text-3xl font-bold leading-none">Submitted!</p>
-          <p className="mt-2 text-lg">Show this screen to the host.</p>
+    <main className="min-h-svh bg-deep text-white">
+      <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col px-4 py-6 pb-10">
+        <div className="flex justify-center">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white">
+            <img
+              src={`${import.meta.env.BASE_URL}logo.png`}
+              alt="True Khmer"
+              width="48"
+              height="48"
+              className="h-12 w-12 object-contain"
+            />
+          </span>
         </div>
-      ) : null}
+        <h1 className="mt-5 text-center font-display text-4xl font-extrabold leading-none tracking-tight sm:text-5xl">
+          FIND SOMEONE
+          <br />
+          WHO…
+        </h1>
+        <p className="mt-3 text-center text-base font-medium text-white/90">{EVENT.subtitle}</p>
 
-      <div className="mt-4 space-y-3 text-[15px] leading-relaxed text-deep">
-        {INTRO.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-      </div>
+        {!sheet.started ? (
+          <form onSubmit={start} className="mt-6 rounded-3xl bg-white px-4 py-5 text-deep">
+            <label className="block" htmlFor="player-name">
+              <span className="font-display text-xl font-bold">Your name</span>
+              <input
+                id="player-name"
+                value={sheet.playerName}
+                onChange={(event) => patch({ playerName: event.target.value })}
+                maxLength={60}
+                autoCapitalize="words"
+                autoComplete="name"
+                enterKeyHint="go"
+                className="mt-2 h-14 w-full rounded-2xl border-2 border-deep px-4 text-lg font-semibold outline-none"
+                placeholder="Write your name"
+              />
+            </label>
+            <p className="mt-4 text-sm leading-relaxed">{RULE}</p>
+            <button
+              type="submit"
+              disabled={!displayName(sheet.playerName)}
+              className="mt-4 h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white disabled:opacity-40"
+            >
+              Start
+            </button>
+          </form>
+        ) : (
+          <div className="mt-6 rounded-3xl bg-white px-4 py-5 text-deep">
+            {sheet.submitted ? (
+              <div className="mb-4 rounded-2xl bg-deep px-4 py-4 text-white">
+                <p className="font-display text-3xl font-bold leading-none">Submitted!</p>
+                <p className="mt-2 text-lg">Show this screen to the host.</p>
+              </div>
+            ) : (
+              <p className="mb-3 text-center font-display text-2xl font-bold">
+                {remaining > 0 ? formatClock(remaining) : "Time’s up — submit your sheet"}
+              </p>
+            )}
 
-      <div className="mt-4">
-        <BingoGrid squares={squares} winning={winning} locked={card.submitted} onChoose={toggle} />
-      </div>
-      <p className="mt-4 text-sm leading-relaxed text-deep">{FOOTER}</p>
+            <p className="font-display text-lg font-bold">
+              Your name: <span className="font-semibold">{sheet.playerName}</span>
+            </p>
 
-      {!card.submitted && lines.length > 0 ? (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-sky bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="mx-auto w-full max-w-[760px]">
+            <ol className="mt-3">
+              {STATEMENTS.map((statement, index) => {
+                const key = normalizeName(sheet.names[index]);
+                const bad =
+                  !sheet.submitted &&
+                  key &&
+                  (issues.ownLines.includes(index) || issues.tooMany.has(key));
+                return (
+                  <li key={statement} className="border-b border-sky/40 py-3">
+                    <div className="flex items-start gap-3">
+                      <span className="w-5 shrink-0 pt-1 text-sm font-bold text-sky">{index + 1}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-base font-semibold leading-snug">{statement}</p>
+                        <label className="mt-1 block">
+                          <span className="sr-only">Name for {statement}</span>
+                          <input
+                            value={sheet.names[index]}
+                            readOnly={sheet.submitted}
+                            maxLength={60}
+                            placeholder="Name"
+                            autoCapitalize="words"
+                            autoComplete="off"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            onChange={(event) => setLine(index, event.target.value)}
+                            className={`h-11 w-full border-0 border-b-2 bg-transparent px-0 text-lg font-bold outline-none placeholder:font-medium placeholder:text-deep/35 ${
+                              bad ? "border-alert text-alert" : "border-dotted border-sky"
+                            }`}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+
+            {!sheet.submitted && (issues.ownLines.length > 0 || issues.tooMany.size > 0) ? (
+              <div role="alert" className="mt-3 text-sm font-semibold text-alert">
+                {issues.ownLines.length > 0 ? <p>You can't write your own name.</p> : null}
+                {issues.tooMany.size > 0 ? (
+                  <p>One person can fill at most {MAX_LINES_PER_PERSON} lines.</p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {!sheet.submitted ? (
+              <button
+                type="button"
+                onClick={submit}
+                disabled={sending || !issues.canSubmit}
+                className="mt-5 h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white disabled:opacity-40"
+              >
+                {sending ? "Sending…" : "Submit your sheet"}
+              </button>
+            ) : null}
             {error ? (
-              <p role="alert" className="mb-2 text-sm font-semibold leading-snug text-alert">
+              <p role="alert" className="mt-3 text-sm font-semibold text-alert">
                 {error}
               </p>
             ) : null}
-            <button
-              type="button"
-              onClick={submit}
-              disabled={sending}
-              className="h-14 w-full rounded-2xl bg-deep font-display text-xl font-bold text-white disabled:opacity-60"
-            >
-              {sending ? "Sending…" : "BINGOOOO"}
-            </button>
           </div>
-        </div>
-      ) : null}
+        )}
+
+        <p className="mt-6 text-center font-display text-xl font-bold">
+          {MINUTES} minutes. Submit your sheet.
+        </p>
+        <p className="mt-2 text-center text-base text-white/90">{AFTER}</p>
+        <p className="mt-6 text-center">
+          <a href="#/host" className="text-sm font-semibold text-white/80 underline">
+            Host
+          </a>
+        </p>
+      </div>
     </main>
   );
 }

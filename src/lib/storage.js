@@ -1,7 +1,7 @@
-import { CARD_SIZE, pickStatements } from "../config/statements.js";
+import { STATEMENTS } from "../config/statements.js";
 
 const DEVICE_KEY = "startup-bingo-device";
-const CARD_KEY = "startup-bingo-card";
+const CARD_KEY = "find-someone-sheet";
 
 export function getDeviceId() {
   try {
@@ -15,52 +15,42 @@ export function getDeviceId() {
   }
 }
 
-export function emptyCard() {
+export function emptySheet() {
   return {
     playerName: "",
-    named: false,
-    statements: pickStatements(),
-    chosen: Array(CARD_SIZE).fill(false),
+    started: false,
+    startedAt: 0,
+    names: Array(STATEMENTS.length).fill(""),
     submitted: false,
   };
 }
 
-function savedStatements(value) {
-  return (
-    Array.isArray(value) &&
-    value.length === CARD_SIZE &&
-    value.every((item) => typeof item === "string" && item.trim().length > 0)
-  );
-}
-
-export function loadCard() {
+export function loadSheet() {
   try {
     const raw = localStorage.getItem(CARD_KEY);
-    if (!raw) return emptyCard();
+    if (!raw) return emptySheet();
     const data = JSON.parse(raw);
     const playerName = typeof data.playerName === "string" ? data.playerName : "";
-    const keepStatements = savedStatements(data.statements);
-    const statements = keepStatements ? data.statements : pickStatements();
-    const chosen =
-      keepStatements && Array.isArray(data.chosen) && data.chosen.length === CARD_SIZE
-        ? data.chosen.map((value) => value === true)
-        : Array(CARD_SIZE).fill(false);
+    const names =
+      Array.isArray(data.names) && data.names.length === STATEMENTS.length
+        ? data.names.map((name) => (typeof name === "string" ? name : ""))
+        : Array(STATEMENTS.length).fill("");
     return {
       playerName,
-      named: Boolean(data.named) && playerName.trim().length > 0,
-      statements,
-      chosen,
-      submitted: Boolean(data.submitted) && keepStatements,
+      started: Boolean(data.started) && playerName.trim().length > 0,
+      startedAt: Number(data.startedAt) || 0,
+      names,
+      submitted: Boolean(data.submitted),
     };
   } catch {
-    return emptyCard();
+    return emptySheet();
   }
 }
 
-export function saveCard(card) {
+export function saveSheet(sheet) {
   try {
-    localStorage.setItem(CARD_KEY, JSON.stringify(card));
+    localStorage.setItem(CARD_KEY, JSON.stringify(sheet));
   } catch {
-    // Private mode can block storage. The card still lives in memory this visit.
+    // Private mode can block storage. The sheet still lives in memory this visit.
   }
 }

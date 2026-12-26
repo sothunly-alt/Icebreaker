@@ -3,7 +3,7 @@ import { AFTER, EVENT, RULE } from "../config/content.js";
 import { MAX_LINES_PER_PERSON, MINUTES, STATEMENTS } from "../config/statements.js";
 import { displayName, normalizeName } from "../lib/bingo.js";
 import { explainSubmitError } from "../lib/format.js";
-import { getDeviceId, loadSheet, saveSheet } from "../lib/storage.js";
+import { emptySheet, getDeviceId, loadSheet, resetDeviceId, saveSheet } from "../lib/storage.js";
 import { guestDb } from "../lib/supabase.js";
 
 function formatClock(ms) {
@@ -37,7 +37,7 @@ function sheetIssues(names, playerName) {
 }
 
 export default function GamePage() {
-  const [deviceId] = useState(getDeviceId);
+  const [deviceId, setDeviceId] = useState(getDeviceId);
   const [sheet, setSheet] = useState(() => loadSheet());
   const [now, setNow] = useState(() => Date.now());
   const [sending, setSending] = useState(false);
@@ -73,6 +73,18 @@ export default function GamePage() {
       started: true,
       startedAt: sheet.startedAt || Date.now(),
     });
+  }
+
+  function playAgain() {
+    setDeviceId(resetDeviceId());
+    setSheet({
+      ...emptySheet(),
+      playerName: sheet.playerName,
+      started: true,
+      startedAt: Date.now(),
+    });
+    setError("");
+    setNow(Date.now());
   }
 
   function setLine(index, value) {
@@ -165,6 +177,13 @@ export default function GamePage() {
               <div className="mb-4 rounded-2xl bg-deep px-4 py-4 text-white">
                 <p className="font-display text-3xl font-bold leading-none">Submitted!</p>
                 <p className="mt-2 text-lg">Show this screen to the host.</p>
+                <button
+                  type="button"
+                  onClick={playAgain}
+                  className="mt-4 h-14 w-full rounded-2xl bg-white font-display text-xl font-bold text-deep"
+                >
+                  Play again
+                </button>
               </div>
             ) : (
               <p className="mb-3 text-center font-display text-2xl font-bold">

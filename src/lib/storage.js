@@ -7,12 +7,20 @@ export function getDeviceId() {
   try {
     const existing = localStorage.getItem(DEVICE_KEY);
     if (existing) return existing;
-    const id = crypto.randomUUID();
-    localStorage.setItem(DEVICE_KEY, id);
-    return id;
+    return resetDeviceId();
   } catch {
     return crypto.randomUUID();
   }
+}
+
+export function resetDeviceId() {
+  const id = crypto.randomUUID();
+  try {
+    localStorage.setItem(DEVICE_KEY, id);
+  } catch {
+    // The new id still works for this visit if storage is blocked.
+  }
+  return id;
 }
 
 export function emptySheet() {

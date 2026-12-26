@@ -1,4 +1,4 @@
-import { STATEMENTS } from "../config/statements.js";
+import { SHEET_SIZE, pickStatements } from "../config/statements.js";
 
 const DEVICE_KEY = "startup-bingo-device";
 const CARD_KEY = "find-someone-sheet";
@@ -28,9 +28,18 @@ export function emptySheet() {
     playerName: "",
     started: false,
     startedAt: 0,
-    names: Array(STATEMENTS.length).fill(""),
+    statements: pickStatements(),
+    names: Array(SHEET_SIZE).fill(""),
     submitted: false,
   };
+}
+
+function savedStatements(value) {
+  return (
+    Array.isArray(value) &&
+    value.length === SHEET_SIZE &&
+    value.every((item) => typeof item === "string" && item.trim().length > 0)
+  );
 }
 
 export function loadSheet() {
@@ -39,16 +48,19 @@ export function loadSheet() {
     if (!raw) return emptySheet();
     const data = JSON.parse(raw);
     const playerName = typeof data.playerName === "string" ? data.playerName : "";
+    const keep = savedStatements(data.statements);
+    const statements = keep ? data.statements : pickStatements();
     const names =
-      Array.isArray(data.names) && data.names.length === STATEMENTS.length
+      keep && Array.isArray(data.names) && data.names.length === SHEET_SIZE
         ? data.names.map((name) => (typeof name === "string" ? name : ""))
-        : Array(STATEMENTS.length).fill("");
+        : Array(SHEET_SIZE).fill("");
     return {
       playerName,
       started: Boolean(data.started) && playerName.trim().length > 0,
       startedAt: Number(data.startedAt) || 0,
+      statements,
       names,
-      submitted: Boolean(data.submitted),
+      submitted: Boolean(data.submitted) && keep,
     };
   } catch {
     return emptySheet();

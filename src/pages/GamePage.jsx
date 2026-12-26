@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AFTER, EVENT, RULE } from "../config/content.js";
-import { MAX_LINES_PER_PERSON, MINUTES, STATEMENTS } from "../config/statements.js";
+import { MAX_LINES_PER_PERSON, MINUTES, SHEET_SIZE } from "../config/statements.js";
 import { displayName, normalizeName } from "../lib/bingo.js";
 import { explainSubmitError } from "../lib/format.js";
 import { emptySheet, getDeviceId, loadSheet, resetDeviceId, saveSheet } from "../lib/storage.js";
@@ -63,6 +63,14 @@ export default function GamePage() {
   );
   const remaining = sheet.startedAt ? sheet.startedAt + MINUTES * 60 * 1000 - now : MINUTES * 60 * 1000;
 
+  if (!Array.isArray(sheet.statements) || sheet.statements.length !== SHEET_SIZE) {
+    return (
+      <main className="min-h-svh bg-deep px-4 py-8 text-white">
+        <p className="text-lg font-semibold">Reload the page to draw 8 statements.</p>
+      </main>
+    );
+  }
+
   function start(event) {
     event.preventDefault();
     const name = displayName(sheet.playerName);
@@ -100,7 +108,7 @@ export default function GamePage() {
     setSending(true);
     setError("");
     const playerName = displayName(sheet.playerName);
-    const squares = STATEMENTS.map((statement, index) => ({
+    const squares = sheet.statements.map((statement, index) => ({
       statement,
       name: displayName(sheet.names[index]),
     }));
@@ -196,7 +204,7 @@ export default function GamePage() {
             </p>
 
             <ol className="mt-3">
-              {STATEMENTS.map((statement, index) => {
+              {sheet.statements.map((statement, index) => {
                 const key = normalizeName(sheet.names[index]);
                 const bad =
                   !sheet.submitted &&
